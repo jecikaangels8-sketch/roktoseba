@@ -1,0 +1,365 @@
+package com.example.ui.components
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.KeyboardActionHandler
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.example.R
+import com.example.data.model.BloodGroup
+import com.example.data.model.BloodRequest
+import com.example.data.model.GamificationUtils
+import com.example.data.model.UrgencyLevel
+
+fun dialPhone(context: Context, phone: String) {
+    val clean = phone.trim()
+    if (clean.isEmpty()) return
+    val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:$clean"))
+    context.startActivity(intent)
+}
+
+fun sendSms(context: Context, phone: String, message: String) {
+    val clean = phone.trim()
+    if (clean.isEmpty()) return
+    val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:$clean")).apply {
+        putExtra("sms_body", message)
+    }
+    context.startActivity(intent)
+}
+
+fun shareBloodRequest(context: Context, request: BloodRequest) {
+    val urgency = UrgencyLevel.fromKey(request.urgency).labelBn
+    val bags = GamificationUtils.toBengaliDigits(request.bagsNeeded.toString())
+    val shareText = buildString {
+        appendLine("🩸 $urgency রক্তের প্রয়োজন!")
+        appendLine("রক্তের গ্রুপ: ${request.bloodGroup} ($bags ব্যাগ)")
+        appendLine("হাসপাতাল: ${request.hospitalName}")
+        appendLine("এলাকা: ${request.area}, ${request.division}")
+        if (request.patientNote.isNotBlank()) {
+            appendLine("বিবরণ: ${request.patientNote}")
+        }
+        appendLine("যোগাযোগ: ${request.contactPhone} (${request.requesterName})")
+        append("— রক্তসেবা অ্যাপের মাধ্যমে শেয়ার করা হয়েছে")
+    }
+    val sendIntent = Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_TEXT, shareText)
+    }
+    context.startActivity(Intent.createChooser(sendIntent, "জরুরি রক্তের অনুরোধ শেয়ার করুন"))
+}
+
+@Composable
+fun BloodGroupBadge(
+    bloodGroup: String,
+    size: Dp = 52.dp,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.primary,
+        contentColor = MaterialTheme.colorScheme.onPrimary,
+        shadowElevation = 2.dp,
+        modifier = modifier.size(size),
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Text(
+                text = bloodGroup,
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                textAlign = TextAlign.Center,
+            )
+        }
+    }
+}
+
+@Composable
+fun BloodGroupFilterStrip(
+    selected: BloodGroup?,
+    onSelect: (BloodGroup?) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    LazyRow(
+        modifier = modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        item {
+            FilterChip(
+                selected = selected == null,
+                onClick = { onSelect(null) },
+                label = { Text("সব গ্রুপ") },
+                colors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = MaterialTheme.colorScheme.primary,
+                    selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                ),
+                modifier = Modifier.testTag("filter_blood_all"),
+            )
+        }
+        items(BloodGroup.entries) { group ->
+            FilterChip(
+                selected = selected == group,
+                onClick = { onSelect(if (selected == group) null else group) },
+                label = {
+                    Text(
+                        text = group.code,
+                        fontWeight = FontWeight.Bold,
+                    )
+                },
+                colors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = MaterialTheme.colorScheme.primary,
+                    selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                ),
+                modifier = Modifier.testTag("filter_blood_${group.name}"),
+            )
+        }
+    }
+}
+
+@Composable
+fun UrgentMatchAlertBanner(
+    alerts: List<BloodRequest>,
+    onViewRequests: () -> Unit,
+    onCall: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val first = alerts.firstOrNull() ?: return
+    val countBn = GamificationUtils.toBengaliDigits(alerts.size.toString())
+    Card(
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+        ),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)),
+        shape = RoundedCornerShape(18.dp),
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(36.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Filled.NotificationsActive,
+                            contentDescription = "জরুরি সতর্কতা",
+                            tint = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "আপনার এলাকায় $countBn টি জরুরি মিল পাওয়া গেছে!",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+                    Text(
+                        text = "${first.bloodGroup} • ${first.hospitalName}, ${first.area}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f),
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    onClick = { onCall(first.contactPhone) },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                    ),
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("urgent_banner_call_button"),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Call,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("এখনই কল করুন")
+                }
+                OutlinedButton(
+                    onClick = onViewRequests,
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("urgent_banner_view_button"),
+                ) {
+                    Text("বিস্তারিত দেখুন")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun EmptyStateView(
+    title: String,
+    subtitle: String,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 24.dp, vertical = 28.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Image(
+            painter = painterResource(id = R.drawable.img_empty_donors),
+            contentDescription = title,
+            modifier = Modifier
+                .size(156.dp)
+                .clip(RoundedCornerShape(20.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant),
+            contentScale = ContentScale.Crop,
+        )
+        Spacer(modifier = Modifier.height(14.dp))
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            text = subtitle,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+        if (actionLabel != null && onAction != null) {
+            Spacer(modifier = Modifier.height(14.dp))
+            Button(onClick = onAction) {
+                Text(actionLabel)
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SmoothOutlinedTextField(
+    state: TextFieldState,
+    label: String,
+    modifier: Modifier = Modifier,
+    placeholder: String? = null,
+    leadingIcon: (@Composable () -> Unit)? = null,
+    supportingText: (@Composable () -> Unit)? = null,
+    keyboardType: KeyboardType = KeyboardType.Number,
+    imeAction: ImeAction = ImeAction.Done,
+    onKeyboardAction: (() -> Unit)? = null,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val colors = OutlinedTextFieldDefaults.colors()
+    val shape = RoundedCornerShape(14.dp)
+
+    BasicTextField(
+        state = state,
+        modifier = modifier.defaultMinSize(
+            minWidth = OutlinedTextFieldDefaults.MinWidth,
+            minHeight = OutlinedTextFieldDefaults.MinHeight,
+        ),
+        textStyle = MaterialTheme.typography.bodyLarge.copy(
+            color = MaterialTheme.colorScheme.onSurface,
+        ),
+        keyboardOptions = KeyboardOptions(
+            keyboardType = keyboardType,
+            autoCorrectEnabled = false,
+            imeAction = imeAction,
+        ),
+        onKeyboardAction = if (onKeyboardAction != null) {
+            KeyboardActionHandler { onKeyboardAction() }
+        } else {
+            null
+        },
+        lineLimits = TextFieldLineLimits.SingleLine,
+        interactionSource = interactionSource,
+        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+        decorator = { innerTextField ->
+            OutlinedTextFieldDefaults.DecorationBox(
+                value = state.text.toString(),
+                innerTextField = innerTextField,
+                enabled = true,
+                singleLine = true,
+                visualTransformation = VisualTransformation.None,
+                interactionSource = interactionSource,
+                label = { Text(label) },
+                placeholder = if (placeholder != null) {
+                    { Text(placeholder) }
+                } else null,
+                leadingIcon = leadingIcon,
+                supportingText = supportingText,
+                colors = colors,
+                container = {
+                    OutlinedTextFieldDefaults.Container(
+                        enabled = true,
+                        isError = false,
+                        interactionSource = interactionSource,
+                        colors = colors,
+                        shape = shape,
+                    )
+                },
+            )
+        },
+    )
+}

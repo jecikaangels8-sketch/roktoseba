@@ -1,0 +1,98 @@
+package com.example.data.seed
+
+import com.example.data.model.ContactCategory
+import com.example.data.model.DEFAULT_UPAZILA_LABEL
+import com.example.data.model.EmergencyContact
+
+object DefaultEmergencyContacts {
+    val items: List<EmergencyContact> = listOf(
+        EmergencyContact(
+            id = "builtin_999",
+            userId = "system",
+            name = "জাতীয় জরুরি সেবা (৯৯৯)",
+            category = ContactCategory.HELPLINE.key,
+            division = DEFAULT_UPAZILA_LABEL,
+            area = "মধুপুর উপজেলা ও সমগ্র বাংলাদেশ",
+            phone = "999",
+            open24Hours = true,
+            verified = true,
+        ),
+        EmergencyContact(
+            id = "builtin_16263",
+            userId = "system",
+            name = "স্বাস্থ্য বাতায়ন (১৬২৬৩)",
+            category = ContactCategory.HELPLINE.key,
+            division = DEFAULT_UPAZILA_LABEL,
+            area = "২৪ ঘণ্টা চিকিৎসক ও জরুরি স্বাস্থ্য পরামর্শ",
+            phone = "16263",
+            open24Hours = true,
+            verified = true,
+        ),
+        EmergencyContact(
+            id = "builtin_16163",
+            userId = "system",
+            name = "ফায়ার সার্ভিস ও জরুরি অ্যাম্বুলেন্স (১৬১৬৩)",
+            category = ContactCategory.AMBULANCE.key,
+            division = DEFAULT_UPAZILA_LABEL,
+            area = "মধুপুর স্টেশন ও কেন্দ্রীয় নিয়ন্ত্রণ কক্ষ",
+            phone = "16163",
+            open24Hours = true,
+            verified = true,
+        ),
+        EmergencyContact(
+            id = "builtin_red_crescent",
+            userId = "system",
+            name = "বাংলাদেশ রেড ক্রিসেন্ট রক্ত কেন্দ্র",
+            category = ContactCategory.BLOOD_BANK.key,
+            division = "কেন্দ্রীয় রেফারেল",
+            area = "মোহাম্মদপুর, ঢাকা",
+            phone = "02-48112202",
+            open24Hours = true,
+            verified = true,
+        ),
+        EmergencyContact(
+            id = "builtin_quantum",
+            userId = "system",
+            name = "কোয়ান্টাম ফাউন্ডেশন ব্লাড ব্যাংক",
+            category = ContactCategory.BLOOD_BANK.key,
+            division = "কেন্দ্রীয় রেফারেল",
+            area = "শান্তিনগর, কাকরাইল, ঢাকা",
+            phone = "01714-010869",
+            open24Hours = true,
+            verified = true,
+        ),
+        EmergencyContact(
+            id = "builtin_dmch",
+            userId = "system",
+            name = "ঢাকা মেডিকেল কলেজ হাসপাতাল ব্লাড ব্যাংক",
+            category = ContactCategory.HOSPITAL.key,
+            division = "কেন্দ্রীয় রেফারেল",
+            area = "শাহবাগ, ঢাকা",
+            phone = "02-55165088",
+            open24Hours = true,
+            verified = true,
+        ),
+        EmergencyContact(
+            id = "builtin_bsmmu",
+            userId = "system",
+            name = "বিএসএমএমইউ (পিজি) ব্লাড ব্যাংক",
+            category = ContactCategory.BLOOD_BANK.key,
+            division = "কেন্দ্রীয় রেফারেল",
+            area = "শাহবাগ, ঢাকা",
+            phone = "02-55165760",
+            open24Hours = true,
+            verified = true,
+        ),
+        EmergencyContact(
+            id = "builtin_al_markazul",
+            userId = "system",
+            name = "আল-মারকাজুল ইসলামী অ্যাম্বুলেন্স",
+            category = ContactCategory.AMBULANCE.key,
+            division = "কেন্দ্রীয় রেফারেল",
+            area = "শ্যামলী, ঢাকা",
+            phone = "02-9127867",
+            open24Hours = true,
+            verified = true,
+        ),
+    )
+}

@@ -1,0 +1,6 @@
+{
+  "name": "রক্তসেবা",
+  "description": "মধুপুর উপজেলার স্থানীয় রক্তদাতা খোঁজা, জরুরি রক্তের অনুরোধ এবং হাসপাতাল ও ব্লাড ব্যাংকের জরুরি যোগাযোগের বাংলা অ্যান্ড্রয়েড অ্যাপ।",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

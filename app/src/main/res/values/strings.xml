@@ -1,0 +1,12 @@
+<resources>
+    <string name="app_name">রক্তসেবা</string>
+    <string name="app_tagline">মধুপুর উপজেলায় সহজ রক্তদান ও জরুরি রক্তের অনুরোধ</string>
+    <string name="nav_find_donor">রক্তদাতা খুঁজুন</string>
+    <string name="nav_requests">জরুরি অনুরোধ</string>
+    <string name="nav_contacts">জরুরি যোগাযোগ</string>
+    <string name="nav_profile">দাতা প্রোফাইল</string>
+    <string name="sign_in_phone">ফোন নম্বর দিয়ে সাইন ইন করুন</string>
+    <string name="sign_out">সাইন আউট</string>
+    <string name="notification_channel_name">জরুরি রক্তের সতর্কতা</string>
+    <string name="notification_channel_desc">আপনার এলাকায় জরুরি ও উপযুক্ত রক্তের অনুরোধ এলে সতর্কবার্তা</string>
+</resources>

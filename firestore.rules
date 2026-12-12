@@ -1,0 +1,252 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidBloodGroup(bg) {
+      return bg in ['A+', 'A-', 'B+', 'B-', 'O+', 'O-', 'AB+', 'AB-'];
+    }
+
+    function isValidDonorProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.name is string && data.name.size() >= 2 && data.name.size() <= 60 &&
+             isValidBloodGroup(data.bloodGroup) &&
+             data.division is string && data.division.size() >= 2 && data.division.size() <= 40 &&
+             data.area is string && data.area.size() >= 2 && data.area.size() <= 80 &&
+             data.lastDonationDate is string && data.lastDonationDate.size() <= 10 &&
+             data.availabilityStatus in ['AVAILABLE', 'RESTING'] &&
+             data.phonePrivacy in ['PUBLIC_TO_VERIFIED', 'ON_REQUEST_ONLY'] &&
+             data.phone is string && data.phone.size() <= 20 &&
+             ((data.phonePrivacy == 'ON_REQUEST_ONLY' && data.phone == '') ||
+              (data.phonePrivacy == 'PUBLIC_TO_VERIFIED' && data.phone.size() >= 6)) &&
+             data.totalDonations is int && data.totalDonations >= 0 && data.totalDonations <= 200 &&
+             data.emergencyResponses is int && data.emergencyResponses >= 0 && data.emergencyResponses <= 200 &&
+             data.badges is list && data.badges.size() <= 10 &&
+             (data.badges.size() == 0 || data.badges[0] is string) &&
+             data.alertsEnabled is bool &&
+             data.directoryActive is bool;
+    }
+
+    function isValidPrivateContact(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.phone is string && data.phone.size() <= 20;
+    }
+
+    function isValidBloodRequest(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.requesterName is string && data.requesterName.size() >= 2 && data.requesterName.size() <= 60 &&
+             isValidBloodGroup(data.bloodGroup) &&
+             data.hospitalName is string && data.hospitalName.size() >= 2 && data.hospitalName.size() <= 100 &&
+             data.division is string && data.division.size() >= 2 && data.division.size() <= 40 &&
+             data.area is string && data.area.size() >= 2 && data.area.size() <= 80 &&
+             data.bagsNeeded is int && data.bagsNeeded >= 1 && data.bagsNeeded <= 10 &&
+             data.urgency in ['CRITICAL', 'HIGH', 'NORMAL'] &&
+             data.contactPhone is string && data.contactPhone.size() >= 6 && data.contactPhone.size() <= 20 &&
+             data.patientNote is string && data.patientNote.size() <= 200 &&
+             data.status in ['ACTIVE', 'FULFILLED', 'EXPIRED', 'HIDDEN'] &&
+             data.reportCount is int && data.reportCount >= 0 && data.reportCount <= 100;
+    }
+
+    function isValidEmergencyContact(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.name is string && data.name.size() >= 2 && data.name.size() <= 80 &&
+             data.category in ['HOSPITAL', 'BLOOD_BANK', 'AMBULANCE', 'HELPLINE'] &&
+             data.division is string && data.division.size() >= 2 && data.division.size() <= 40 &&
+             data.area is string && data.area.size() >= 2 && data.area.size() <= 80 &&
+             data.phone is string && data.phone.size() >= 3 && data.phone.size() <= 20 &&
+             data.open24Hours is bool &&
+             data.verified is bool;
+    }
+
+    match /donors/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) &&
+                    (request.auth.uid == userId || existing().directoryActive == true);
+      allow list: if isSignedIn() && resource.data.directoryActive == true;
+
+      allow create: if isSignedIn() && isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'userId', 'name', 'bloodGroup', 'division', 'area',
+                         'lastDonationDate', 'availabilityStatus', 'phonePrivacy', 'phone',
+                         'totalDonations', 'emergencyResponses', 'badges',
+                         'alertsEnabled', 'directoryActive', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'name', 'bloodGroup', 'division', 'area',
+                         'lastDonationDate', 'availabilityStatus', 'phonePrivacy', 'phone',
+                         'totalDonations', 'emergencyResponses', 'badges',
+                         'alertsEnabled', 'directoryActive', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidDonorProfile(incoming());
+
+      allow update: if isSignedIn() && isValidId(userId) &&
+                       isValidDonorProfile(incoming()) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'name', 'bloodGroup', 'division', 'area',
+                         'lastDonationDate', 'availabilityStatus', 'phonePrivacy', 'phone',
+                         'totalDonations', 'emergencyResponses', 'badges',
+                         'alertsEnabled', 'directoryActive', 'updatedAt'
+                       ]);
+
+      allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    match /users/{userId}/private/{docId} {
+      allow get: if isSignedIn() && isValidId(docId) && request.auth.uid == userId;
+      allow list: if isSignedIn() && request.auth.uid == userId;
+
+      allow create: if isSignedIn() && isValidId(docId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'phone', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'phone', 'updatedAt']) &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidPrivateContact(incoming());
+
+      allow update: if isSignedIn() && isValidId(docId) &&
+                       isValidPrivateContact(incoming()) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == existing().userId &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['phone', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(docId) && request.auth.uid == userId;
+    }
+
+    match /blood_requests/{requestId} {
+      allow get: if isSignedIn() && isValidId(requestId) &&
+                    (existing().userId == request.auth.uid || existing().status == 'ACTIVE');
+      allow list: if isSignedIn() &&
+                     (resource.data.status == 'ACTIVE' || resource.data.userId == request.auth.uid);
+
+      allow create: if isSignedIn() && isValidId(requestId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().status == 'ACTIVE' &&
+                       incoming().reportCount == 0 &&
+                       incoming().keys().hasAll([
+                         'userId', 'requesterName', 'bloodGroup', 'hospitalName',
+                         'division', 'area', 'bagsNeeded', 'urgency', 'contactPhone',
+                         'patientNote', 'status', 'reportCount', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'requesterName', 'bloodGroup', 'hospitalName',
+                         'division', 'area', 'bagsNeeded', 'urgency', 'contactPhone',
+                         'patientNote', 'status', 'reportCount', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidBloodRequest(incoming());
+
+      allow update: if isSignedIn() && isValidId(requestId) &&
+                       isValidBloodRequest(incoming()) &&
+                       existing().status == 'ACTIVE' &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       (
+                         // Owner edit or mark fulfilled / expired
+                         (
+                           request.auth.uid == existing().userId &&
+                           incoming().reportCount == existing().reportCount &&
+                           incoming().status in ['ACTIVE', 'FULFILLED', 'EXPIRED'] &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'requesterName', 'bloodGroup', 'hospitalName',
+                             'division', 'area', 'bagsNeeded', 'urgency', 'contactPhone',
+                             'patientNote', 'status', 'updatedAt'
+                           ])
+                         ) ||
+                         // Community moderation flag by another signed-in user (atomic with report doc)
+                         (
+                           request.auth.uid != existing().userId &&
+                           incoming().reportCount == existing().reportCount + 1 &&
+                           ((incoming().reportCount < 3 && incoming().status == 'ACTIVE') ||
+                            (incoming().reportCount >= 3 && incoming().status == 'HIDDEN')) &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'reportCount', 'status', 'updatedAt'
+                           ]) &&
+                           existsAfter(/databases/$(database)/documents/blood_requests/$(requestId)/reports/$(request.auth.uid))
+                         )
+                       );
+
+      allow delete: if isSignedIn() && isValidId(requestId) && request.auth.uid == existing().userId;
+
+      match /reports/{reporterId} {
+        allow get: if isSignedIn() && isValidId(reporterId) && request.auth.uid == reporterId;
+        allow list: if false;
+
+        allow create: if isSignedIn() && isValidId(reporterId) &&
+                         request.auth.uid == reporterId &&
+                         incoming().reporterId == request.auth.uid &&
+                         incoming().keys().hasAll(['reporterId', 'reason', 'createdAt']) &&
+                         incoming().keys().hasOnly(['reporterId', 'reason', 'createdAt']) &&
+                         incoming().reason is string && incoming().reason.size() >= 2 && incoming().reason.size() <= 120 &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         exists(/databases/$(database)/documents/blood_requests/$(requestId));
+
+        allow update, delete: if false;
+      }
+    }
+
+    match /emergency_contacts/{contactId} {
+      allow get: if isSignedIn() && isValidId(contactId) &&
+                    (existing().verified == true || existing().userId == request.auth.uid);
+      allow list: if isSignedIn() &&
+                     (resource.data.verified == true || resource.data.userId == request.auth.uid);
+
+      allow create: if isSignedIn() && isValidId(contactId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().verified == true &&
+                       incoming().keys().hasAll([
+                         'userId', 'name', 'category', 'division', 'area',
+                         'phone', 'open24Hours', 'verified', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'name', 'category', 'division', 'area',
+                         'phone', 'open24Hours', 'verified', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidEmergencyContact(incoming());
+
+      allow update: if isSignedIn() && isValidId(contactId) &&
+                       isValidEmergencyContact(incoming()) &&
+                       request.auth.uid == existing().userId &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'name', 'category', 'division', 'area',
+                         'phone', 'open24Hours', 'updatedAt'
+                       ]);
+
+      allow delete: if isSignedIn() && isValidId(contactId) && request.auth.uid == existing().userId;
+    }
+  }
+}

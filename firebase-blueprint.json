@@ -1,0 +1,176 @@
+{
+  "entities": {
+    "DonorProfile": {
+      "title": "DonorProfile",
+      "description": "Publicly searchable local blood donor profile with availability, privacy setting, and altruism gamification metrics.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Authenticated owner UID" },
+        "name": { "type": "string", "description": "Donor display name" },
+        "bloodGroup": {
+          "type": "string",
+          "enum": ["A+", "A-", "B+", "B-", "O+", "O-", "AB+", "AB-"]
+        },
+        "division": { "type": "string", "description": "Division / District" },
+        "area": { "type": "string", "description": "Local area, union, or ward" },
+        "lastDonationDate": { "type": "string", "description": "ISO YYYY-MM-DD or empty string" },
+        "availabilityStatus": {
+          "type": "string",
+          "enum": ["AVAILABLE", "RESTING"]
+        },
+        "phonePrivacy": {
+          "type": "string",
+          "enum": ["PUBLIC_TO_VERIFIED", "ON_REQUEST_ONLY"]
+        },
+        "phone": { "type": "string", "description": "Visible phone when PUBLIC_TO_VERIFIED, empty when ON_REQUEST_ONLY" },
+        "totalDonations": { "type": "integer", "description": "Total completed blood donations" },
+        "emergencyResponses": { "type": "integer", "description": "Emergency requests responded to" },
+        "badges": { "type": "array", "description": "Unlocked altruism achievement badge IDs" },
+        "alertsEnabled": { "type": "boolean", "description": "Whether donor receives local high-urgency alerts" },
+        "directoryActive": { "type": "boolean", "description": "Whether donor profile is active in directory" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update" }
+      },
+      "required": [
+        "userId",
+        "name",
+        "bloodGroup",
+        "division",
+        "area",
+        "lastDonationDate",
+        "availabilityStatus",
+        "phonePrivacy",
+        "phone",
+        "totalDonations",
+        "emergencyResponses",
+        "badges",
+        "alertsEnabled",
+        "directoryActive",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DonorPrivateContact": {
+      "title": "DonorPrivateContact",
+      "description": "Owner-only private contact storage so phone numbers remain protected when privacy mode is enabled.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "phone": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "phone", "updatedAt"]
+    },
+    "BloodRequest": {
+      "title": "BloodRequest",
+      "description": "Urgent community blood request with hospital, bags needed, urgency, and moderation state.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "requesterName": { "type": "string" },
+        "bloodGroup": {
+          "type": "string",
+          "enum": ["A+", "A-", "B+", "B-", "O+", "O-", "AB+", "AB-"]
+        },
+        "hospitalName": { "type": "string" },
+        "division": { "type": "string" },
+        "area": { "type": "string" },
+        "bagsNeeded": { "type": "integer" },
+        "urgency": {
+          "type": "string",
+          "enum": ["CRITICAL", "HIGH", "NORMAL"]
+        },
+        "contactPhone": { "type": "string" },
+        "patientNote": { "type": "string" },
+        "status": {
+          "type": "string",
+          "enum": ["ACTIVE", "FULFILLED", "EXPIRED", "HIDDEN"]
+        },
+        "reportCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "requesterName",
+        "bloodGroup",
+        "hospitalName",
+        "division",
+        "area",
+        "bagsNeeded",
+        "urgency",
+        "contactPhone",
+        "patientNote",
+        "status",
+        "reportCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RequestReport": {
+      "title": "RequestReport",
+      "description": "Per-user spam or outdated request flag marker preventing duplicate reports.",
+      "type": "object",
+      "properties": {
+        "reporterId": { "type": "string" },
+        "reason": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["reporterId", "reason", "createdAt"]
+    },
+    "EmergencyContact": {
+      "title": "EmergencyContact",
+      "description": "Verified local hospital, blood bank, and ambulance emergency contact.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "category": {
+          "type": "string",
+          "enum": ["HOSPITAL", "BLOOD_BANK", "AMBULANCE", "HELPLINE"]
+        },
+        "division": { "type": "string" },
+        "area": { "type": "string" },
+        "phone": { "type": "string" },
+        "open24Hours": { "type": "boolean" },
+        "verified": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "name",
+        "category",
+        "division",
+        "area",
+        "phone",
+        "open24Hours",
+        "verified",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/donors/{userId}": {
+      "schema": { "$ref": "#/entities/DonorProfile" },
+      "description": "Blood donor profiles indexed by owner userId"
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/DonorPrivateContact" },
+      "description": "Owner-only private contact record for hidden donor phone numbers"
+    },
+    "/blood_requests/{requestId}": {
+      "schema": { "$ref": "#/entities/BloodRequest" },
+      "description": "Emergency blood requests feed"
+    },
+    "/blood_requests/{requestId}/reports/{reporterId}": {
+      "schema": { "$ref": "#/entities/RequestReport" },
+      "description": "Unique per-user moderation reports on blood requests"
+    },
+    "/emergency_contacts/{contactId}": {
+      "schema": { "$ref": "#/entities/EmergencyContact" },
+      "description": "Community-verified local emergency hospitals, blood banks, and ambulances"
+    }
+  }
+}
