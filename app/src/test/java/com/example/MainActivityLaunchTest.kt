@@ -47,5 +47,6 @@ class MainActivityLaunchTest {
         composeRule.onNodeWithTag("phone_number_input").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("phone_number_input").performTextInput("01712345678")
         composeRule.onNodeWithTag("send_otp_button").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("google_sign_in_button").performScrollTo().assertIsDisplayed()
     }
 }

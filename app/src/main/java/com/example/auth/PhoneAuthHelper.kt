@@ -10,6 +10,7 @@ import com.google.firebase.FirebaseNetworkException
 import com.google.firebase.FirebaseTooManyRequestsException
 import com.google.firebase.auth.FirebaseAuthException
 import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException
+import com.google.firebase.auth.FirebaseAuthMissingActivityForRecaptchaException
 import com.google.firebase.auth.PhoneAuthCredential
 import com.google.firebase.auth.PhoneAuthOptions
 import com.google.firebase.auth.PhoneAuthProvider
@@ -150,7 +151,10 @@ fun mapPhoneAuthErrorToBengali(e: Exception): String {
         return "ইন্টারনেট সংযোগ নেই। নেটওয়ার্ক পরীক্ষা করে আবার চেষ্টা করুন।"
     }
     if (e is FirebaseTooManyRequestsException) {
-        return "অতিরিক্ত চেষ্টার কারণে সাময়িকভাবে ব্লক করা হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।"
+        return "অতিরিক্ত চেষ্টার কারণে সাময়িকভাবে ব্লক করা হয়েছে। কিছুক্ষণ পর চেষ্টা করুন অথবা 'Google দিয়ে সাইন ইন করুন' ব্যবহার করুন।"
+    }
+    if (e is FirebaseAuthMissingActivityForRecaptchaException) {
+        return "যাচাইকরণ পর্দা চালু করা যায়নি। Preview বা ইমুলেটরে সরাসরি প্রবেশ করতে নিচের 'Google দিয়ে সাইন ইন করুন' ব্যবহার করুন।"
     }
     if (e is FirebaseAuthInvalidCredentialsException) {
         val msg = e.message.orEmpty()
@@ -160,14 +164,43 @@ fun mapPhoneAuthErrorToBengali(e: Exception): String {
             "ফোন নম্বরটি সঠিক নয়। +880 ফরম্যাটে সঠিক নম্বর দিন।"
         }
     }
+    val msg = e.message.orEmpty()
+    if (msg.contains("App Check", ignoreCase = true)) {
+        return "Firebase App Check টোকেন যাচাই হয়নি। Firebase Console → App Check → APIs থেকে Authentication 'Unenforce' করুন, অথবা নিচের 'Google দিয়ে দ্রুত সাইন ইন করুন' ব্যবহার করুন।"
+    }
     if (e is FirebaseAuthException) {
         val code = e.errorCode
-        if (code == "ERROR_OPERATION_NOT_ALLOWED" || e.message?.contains("operation-not-allowed", true) == true) {
-            return "Firebase Console-এ Phone সাইন-ইন চালু করা নেই। Console → Authentication → Sign-in method থেকে Phone চালু করুন।"
+        if (code == "ERROR_OPERATION_NOT_ALLOWED" || msg.contains("operation-not-allowed", true)) {
+            return "Firebase Console-এ Phone সাইন-ইন চালু করা নেই। Console → Authentication → Sign-in method থেকে Phone চালু করুন অথবা নিচের 'Google দিয়ে সাইন ইন করুন' ব্যবহার করুন।"
         }
         if (code == "ERROR_SESSION_EXPIRED") {
             return "ওটিপি কোডের মেয়াদ শেষ হয়ে গেছে। আবার নতুন কোড পাঠান।"
         }
+        if (code == "ERROR_APP_NOT_AUTHORIZED" || code == "ERROR_INVALID_APP_CREDENTIAL" ||
+            msg.contains("authorized", true) || msg.contains("SHA", true)
+        ) {
+            return "এই অ্যাপটি Firebase Console-এ Phone OTP-র জন্য অনুমোদিত নয়। অনুগ্রহ করে নিচের 'Google দিয়ে সাইন ইন করুন' ব্যবহার করুন।"
+        }
+        if (code == "ERROR_MISSING_CLIENT_IDENTIFIER" || code == "ERROR_CAPTCHA_CHECK_FAILED" ||
+            msg.contains("missing a valid app identifier", true) ||
+            msg.contains("reCAPTCHA", true) ||
+            msg.contains("Play Integrity", true) ||
+            msg.contains("token", true)
+        ) {
+            return "এই ডিভাইস বা Preview-তে নিরাপত্তা টোকেন (reCAPTCHA / Play Integrity) যাচাই করা যায়নি। সরাসরি প্রবেশ করতে 'Google দিয়ে সাইন ইন করুন' ব্যবহার করুন।"
+        }
+        if (msg.contains("BILLING_NOT_ENABLED", true) || msg.contains("billing", true)) {
+            return "Firebase ফ্রি প্ল্যানে রিয়েল SMS ওটিপি বন্ধ আছে। টেস্টের জন্য Firebase Console-এ Test Phone Number যোগ করুন অথবা নিচের 'Google দিয়ে সাইন ইন করুন' ব্যবহার করুন।"
+        }
+        if (code == "ERROR_QUOTA_EXCEEDED" || msg.contains("quota", true) || msg.contains("region", true)) {
+            return "এই মুহূর্তে SMS ওটিপি পাঠানো সম্ভব হচ্ছে না। অনুগ্রহ করে 'Google দিয়ে সাইন ইন করুন' ব্যবহার করুন।"
+        }
     }
-    return "যাচাই করতে সমস্যা হয়েছে: ${e.localizedMessage ?: "আবার চেষ্টা করুন।"}"
+    if (msg.contains("BILLING_NOT_ENABLED", true)) {
+        return "Firebase ফ্রি প্ল্যানে রিয়েল SMS ওটিপি বন্ধ আছে। নিচের 'Google দিয়ে সাইন ইন করুন' দিয়ে সরাসরি প্রবেশ করুন।"
+    }
+    if (msg.contains("token", true) || msg.contains("reCAPTCHA", true) || msg.contains("Play Integrity", true)) {
+        return "Preview বা এই ডিভাইসে নিরাপত্তা টোকেন যাচাই করা যায়নি। নিচের 'Google দিয়ে সাইন ইন করুন' দিয়ে সরাসরি প্রবেশ করুন।"
+    }
+    return "ওটিপি যাচাই করতে সমস্যা হয়েছে: ${e.localizedMessage ?: "অনুগ্রহ করে Google দিয়ে সাইন ইন করুন।"}"
 }

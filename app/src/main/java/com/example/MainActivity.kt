@@ -48,6 +48,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,6 +58,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.credentials.CredentialManager
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -68,7 +70,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.auth.formatLocalBangladeshPhone
-import com.example.auth.signOutPhoneUser
+import com.example.auth.signOutUser
 import com.example.data.repository.BloodRepository
 import com.example.notifications.BloodAlertNotifier
 import com.example.ui.screens.AuthScreen
@@ -198,6 +200,8 @@ private fun RoktoSebaMainContent(
     defaultDisplayName: String,
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val credentialManager = remember(context) { CredentialManager.create(context) }
 
     val viewModel: BloodViewModel = viewModel(
         key = currentUserId,
@@ -408,7 +412,7 @@ private fun RoktoSebaMainContent(
                             },
                             onToggleAvailability = viewModel::toggleAvailability,
                             onRecordDonation = viewModel::recordCompletedDonation,
-                            onSignOut = { signOutPhoneUser() },
+                            onSignOut = { signOutUser(credentialManager, scope) },
                         )
                     }
                 }

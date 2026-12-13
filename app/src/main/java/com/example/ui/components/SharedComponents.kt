@@ -3,10 +3,18 @@ package com.example.ui.components
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.text.Editable
+import android.text.InputType
+import android.text.TextWatcher
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.KeyEvent
+import android.view.inputmethod.EditorInfo
+import android.widget.EditText
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,11 +31,8 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.input.KeyboardActionHandler
-import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.NotificationsActive
@@ -35,31 +40,40 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.editableText
+import androidx.compose.ui.semantics.insertTextAtCursor
+import androidx.compose.ui.semantics.isEditable
+import androidx.compose.ui.semantics.requestFocus
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setText
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 import com.example.R
 import com.example.data.model.BloodGroup
 import com.example.data.model.BloodRequest
@@ -296,7 +310,6 @@ fun EmptyStateView(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SmoothOutlinedTextField(
     state: TextFieldState,
@@ -309,57 +322,150 @@ fun SmoothOutlinedTextField(
     imeAction: ImeAction = ImeAction.Done,
     onKeyboardAction: (() -> Unit)? = null,
 ) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val colors = OutlinedTextFieldDefaults.colors()
-    val shape = RoundedCornerShape(14.dp)
+    var isFocused by remember { mutableStateOf(false) }
+    var editTextRef by remember { mutableStateOf<EditText?>(null) }
+    val isSyncingFromCompose = remember { booleanArrayOf(false) }
+    val latestAction by rememberUpdatedState(onKeyboardAction)
 
-    BasicTextField(
-        state = state,
-        modifier = modifier.defaultMinSize(
-            minWidth = OutlinedTextFieldDefaults.MinWidth,
-            minHeight = OutlinedTextFieldDefaults.MinHeight,
-        ),
-        textStyle = MaterialTheme.typography.bodyLarge.copy(
-            color = MaterialTheme.colorScheme.onSurface,
-        ),
-        keyboardOptions = KeyboardOptions(
-            keyboardType = keyboardType,
-            autoCorrectEnabled = false,
-            imeAction = imeAction,
-        ),
-        onKeyboardAction = if (onKeyboardAction != null) {
-            KeyboardActionHandler { onKeyboardAction() }
-        } else {
-            null
+    val textColor = MaterialTheme.colorScheme.onSurface.toArgb()
+    val hintColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f).toArgb()
+    val borderColor = if (isFocused) {
+        MaterialTheme.colorScheme.primary
+    } else {
+        MaterialTheme.colorScheme.outline
+    }
+    val borderWidth = if (isFocused) 2.dp else 1.dp
+    val shape = RoundedCornerShape(14.dp)
+    val currentText = state.text.toString()
+
+    val androidInputType = when (keyboardType) {
+        KeyboardType.Number -> InputType.TYPE_CLASS_NUMBER
+        KeyboardType.Phone -> InputType.TYPE_CLASS_PHONE
+        else -> InputType.TYPE_CLASS_TEXT
+    }
+    val androidImeOptions = when (imeAction) {
+        ImeAction.Next -> EditorInfo.IME_ACTION_NEXT
+        ImeAction.Search -> EditorInfo.IME_ACTION_SEARCH
+        ImeAction.Send -> EditorInfo.IME_ACTION_SEND
+        ImeAction.Go -> EditorInfo.IME_ACTION_GO
+        else -> EditorInfo.IME_ACTION_DONE
+    }
+
+    Column(
+        modifier = modifier.semantics(mergeDescendants = false) {
+            editableText = AnnotatedString(currentText)
+            isEditable = true
+            requestFocus {
+                editTextRef?.requestFocus() ?: false
+            }
+            setText { newText ->
+                state.setTextAndPlaceCursorAtEnd(newText.text)
+                true
+            }
+            insertTextAtCursor { newText ->
+                state.setTextAndPlaceCursorAtEnd(state.text.toString() + newText.text)
+                true
+            }
         },
-        lineLimits = TextFieldLineLimits.SingleLine,
-        interactionSource = interactionSource,
-        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-        decorator = { innerTextField ->
-            OutlinedTextFieldDefaults.DecorationBox(
-                value = state.text.toString(),
-                innerTextField = innerTextField,
-                enabled = true,
-                singleLine = true,
-                visualTransformation = VisualTransformation.None,
-                interactionSource = interactionSource,
-                label = { Text(label) },
-                placeholder = if (placeholder != null) {
-                    { Text(placeholder) }
-                } else null,
-                leadingIcon = leadingIcon,
-                supportingText = supportingText,
-                colors = colors,
-                container = {
-                    OutlinedTextFieldDefaults.Container(
-                        enabled = true,
-                        isError = false,
-                        interactionSource = interactionSource,
-                        colors = colors,
-                        shape = shape,
-                    )
-                },
-            )
-        },
-    )
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = if (isFocused) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 4.dp),
+        )
+        Surface(
+            shape = shape,
+            color = MaterialTheme.colorScheme.surface,
+            modifier = Modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = 52.dp)
+                .border(borderWidth, borderColor, shape),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                if (leadingIcon != null) {
+                    leadingIcon()
+                }
+                AndroidView(
+                    modifier = Modifier.weight(1f),
+                    factory = { ctx ->
+                        EditText(ctx).apply {
+                            background = null
+                            setPadding(0, 4, 0, 4)
+                            isSingleLine = true
+                            maxLines = 1
+                            gravity = Gravity.CENTER_VERTICAL
+                            setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+                            setTextColor(textColor)
+                            setHintTextColor(hintColor)
+                            hint = placeholder ?: ""
+                            inputType = androidInputType
+                            imeOptions = androidImeOptions
+                            if (currentText.isNotEmpty()) {
+                                setText(currentText)
+                                setSelection(currentText.length)
+                            }
+                            setOnFocusChangeListener { _, hasFocus ->
+                                isFocused = hasFocus
+                            }
+                            setOnEditorActionListener { _, actionId, event ->
+                                val isSubmit = actionId == EditorInfo.IME_ACTION_DONE ||
+                                    actionId == EditorInfo.IME_ACTION_NEXT ||
+                                    actionId == EditorInfo.IME_ACTION_GO ||
+                                    (event != null && event.action == KeyEvent.ACTION_UP && event.keyCode == KeyEvent.KEYCODE_ENTER)
+                                if (isSubmit && latestAction != null) {
+                                    latestAction?.invoke()
+                                    true
+                                } else {
+                                    false
+                                }
+                            }
+                            addTextChangedListener(object : TextWatcher {
+                                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+                                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+                                override fun afterTextChanged(s: Editable?) {
+                                    if (!isSyncingFromCompose[0]) {
+                                        val updated = s?.toString().orEmpty()
+                                        if (state.text.toString() != updated) {
+                                            state.setTextAndPlaceCursorAtEnd(updated)
+                                        }
+                                    }
+                                }
+                            })
+                            editTextRef = this
+                        }
+                    },
+                    update = { view ->
+                        editTextRef = view
+                        view.setTextColor(textColor)
+                        view.setHintTextColor(hintColor)
+                        if (view.inputType != androidInputType) {
+                            view.inputType = androidInputType
+                        }
+                        if (view.imeOptions != androidImeOptions) {
+                            view.imeOptions = androidImeOptions
+                        }
+                        if (!isSyncingFromCompose[0] && view.text.toString() != currentText) {
+                            isSyncingFromCompose[0] = true
+                            view.setText(currentText)
+                            view.setSelection(currentText.length)
+                            isSyncingFromCompose[0] = false
+                        }
+                    },
+                )
+            }
+        }
+        if (supportingText != null) {
+            Box(modifier = Modifier.padding(horizontal = 4.dp)) {
+                supportingText()
+            }
+        }
+    }
 }

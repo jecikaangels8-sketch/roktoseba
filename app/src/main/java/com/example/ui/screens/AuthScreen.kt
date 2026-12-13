@@ -25,6 +25,7 @@ import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PhoneAndroid
@@ -36,8 +37,10 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -65,9 +68,12 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.credentials.CredentialManager
 import com.example.R
+import com.example.auth.attemptAutoSignIn
 import com.example.auth.normalizeBangladeshPhoneToE164
 import com.example.auth.normalizeDigitsToAscii
+import com.example.auth.onGoogleSignInClicked
 import com.example.auth.sendPhoneOtp
 import com.example.auth.signInWithAutoCredential
 import com.example.auth.verifyOtpAndSignIn
@@ -85,6 +91,7 @@ fun AuthScreen(
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
     val scope = rememberCoroutineScope()
+    val credentialManager = remember(context) { CredentialManager.create(context) }
 
     val phoneState = rememberTextFieldState()
     var normalizedE164 by remember { mutableStateOf<String?>(null) }
@@ -95,7 +102,18 @@ fun AuthScreen(
     var cooldownSeconds by remember { mutableIntStateOf(0) }
     var resendEpoch by remember { mutableIntStateOf(0) }
     var isLoading by remember { mutableStateOf(false) }
+    var isGoogleLoading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(Unit) {
+        attemptAutoSignIn(
+            context = context,
+            credentialManager = credentialManager,
+            onAuthSuccess = onAuthSuccess,
+            onUnauthenticated = {},
+            scope = scope,
+        )
+    }
 
     LaunchedEffect(phoneState, otpState) {
         snapshotFlow { phoneState.text.toString() to otpState.text.toString() }
@@ -239,7 +257,7 @@ fun AuthScreen(
                 }
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = "জরুরি মুহূর্তে দ্রুত ফোন নম্বর ও ওটিপি দিয়ে সাইন ইন করুন",
+                    text = "জরুরি মুহূর্তে দ্রুত Google অথবা ফোন ওটিপি দিয়ে সাইন ইন করুন",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
@@ -272,25 +290,97 @@ fun AuthScreen(
                     }
 
                     if (verificationId == null) {
+                        Button(
+                            onClick = {
+                                focusManager.clearFocus()
+                                errorMessage = null
+                                isGoogleLoading = true
+                                onGoogleSignInClicked(
+                                    context = context,
+                                    credentialManager = credentialManager,
+                                    onAuthSuccess = {
+                                        isGoogleLoading = false
+                                        onAuthSuccess()
+                                    },
+                                    onAuthError = { msg ->
+                                        isGoogleLoading = false
+                                        errorMessage = msg
+                                    },
+                                    scope = scope,
+                                    onAuthCancelled = {
+                                        isGoogleLoading = false
+                                    },
+                                )
+                            },
+                            enabled = !isLoading && !isGoogleLoading,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary,
+                            ),
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(54.dp)
+                                .testTag("google_sign_in_button"),
+                        ) {
+                            if (isGoogleLoading) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(20.dp),
+                                    color = MaterialTheme.colorScheme.onPrimary,
+                                    strokeWidth = 2.5.dp,
+                                )
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Text("Google যাচাই হচ্ছে...")
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Filled.AccountCircle,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = "Google দিয়ে দ্রুত সাইন ইন করুন",
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                        }
+
                         Text(
-                            text = "মোবাইল নম্বর লিখুন",
-                            style = MaterialTheme.typography.titleLarge,
-                        )
-                        Text(
-                            text = "যাচাইয়ের জন্য আপনার নম্বরে ৬ অঙ্কের ওটিপি কোড পাঠানো হবে",
+                            text = "Preview ও ফোনে কোনো ওটিপি বা টোকেন ছাড়াই ১ ক্লিকে নিরাপদ প্রবেশ",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth(),
                         )
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            HorizontalDivider(modifier = Modifier.weight(1f))
+                            Text(
+                                text = "অথবা ফোন ওটিপি দিয়ে",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            HorizontalDivider(modifier = Modifier.weight(1f))
+                        }
+
+                        Text(
+                            text = "মোবাইল নম্বর লিখুন",
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.Bottom,
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Surface(
                                 shape = RoundedCornerShape(14.dp),
                                 color = MaterialTheme.colorScheme.primaryContainer,
-                                modifier = Modifier.height(56.dp),
+                                modifier = Modifier.height(52.dp),
                             ) {
                                 Row(
                                     modifier = Modifier.padding(horizontal = 12.dp),
@@ -325,23 +415,18 @@ fun AuthScreen(
                             )
                         }
 
-                        Button(
+                        OutlinedButton(
                             onClick = { triggerSendOtp(null) },
-                            enabled = !isLoading && phoneState.text.isNotBlank(),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.primary,
-                                contentColor = MaterialTheme.colorScheme.onPrimary,
-                            ),
+                            enabled = !isLoading && !isGoogleLoading && phoneState.text.isNotBlank(),
                             shape = RoundedCornerShape(14.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(52.dp)
+                                .height(50.dp)
                                 .testTag("send_otp_button"),
                         ) {
                             if (isLoading) {
                                 CircularProgressIndicator(
                                     modifier = Modifier.size(20.dp),
-                                    color = MaterialTheme.colorScheme.onPrimary,
                                     strokeWidth = 2.5.dp,
                                 )
                                 Spacer(modifier = Modifier.width(10.dp))
